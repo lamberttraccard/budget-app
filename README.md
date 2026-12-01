@@ -315,13 +315,6 @@ Production runs on **[Laravel Cloud](https://cloud.laravel.com)** (organization 
 
 The build and deploy commands, environment variables, and infrastructure live in the Laravel Cloud dashboard, not in this repository. GitHub Actions (`tests` and `linter` workflows) run on pushes and pull requests but do not gate the deploy.
 
-To inspect production from a terminal, use the Laravel Cloud CLI installed as a dev dependency, authenticated with a `LARAVEL_CLOUD_TOKEN`:
-
-```bash
-./vendor/bin/cloud deployment:list <environment-id>    # recent deploys
-./vendor/bin/cloud command:run <environment-id> --cmd='php artisan about'
-```
-
 ### Self-hosting
 
 To run your own instance elsewhere you need PHP 8.5 (pdo_pgsql, mbstring, intl, bcmath, …), PostgreSQL 17+ with `pgvector`, Bun for the asset build, and a queue worker (`php artisan queue:work`). Run `php artisan migrate --force` and `php artisan db:seed --class=CategorySeeder --force` on first deploy, and point the web server at `public/`.

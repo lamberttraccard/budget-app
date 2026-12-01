@@ -26,25 +26,16 @@ Personal budget management app built with **Laravel 12 + React 19 + Inertia.js 2
 - Production URL: https://budget.lamberttraccard.dev (custom domain, `APP_URL` in production). It is the only production URL: the Laravel Cloud address is disabled. Health check: `/up`.
 - Checking production from an orb: a Cloudflare WAF rule on `lamberttraccard.dev` allows only France, so requests from an orb get a 403 unless they send the `X-Amp-Orb-Check` header with the `ORB_PROD_CHECK_TOKEN` Amp secret, for example `curl -H "X-Amp-Orb-Check: $ORB_PROD_CHECK_TOKEN" https://budget.lamberttraccard.dev/up`. Orbs receive the secret at startup; an orb that was already running must run `amp orb restart-processes` to load it.
 - Environments: only `main` (ID `env-a1229a44-445d-42c1-ab09-f53511f80cc5`). There is no staging or preview environment.
-- Deploys: push-to-deploy. Every push to `main` on `lamberttraccard/budget-app` starts a deploy. GitHub shows nothing about it, so follow the deploy with `./vendor/bin/cloud deployment:list <env-id> --json -n` until its status is `deployment.succeeded` or `deployment.failed`.
+- Deploys: push-to-deploy. Every push to `main` on `lamberttraccard/budget-app` starts a deploy. GitHub shows nothing about it, so follow the deploy with the Cloud MCP (`list_deployments` on the environment) until it succeeds or fails.
 - Build command (set in the Cloud dashboard, not in the repo): `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`, `npm install -g bun`, `bun install`, `bun run build`. Deploy command: `php artisan migrate --force`. Migrations therefore run on every deploy.
 - Infrastructure: one `flex-512mb` App instance with hibernation, a Laravel Cloud managed queue (`QUEUE_CONNECTION=cloud`, 0 to 3 workers), a Neon serverless Postgres cluster named `budget-app`, no Redis or cache cluster, scheduler off (the app defines no scheduled tasks). Production drivers: cache `database`, session `cookie`, mail `log` (production sends no email), logs `laravel-cloud-socket,nightwatch`.
-- Variables set on the environment: `APP_KEY` and `GEMINI_API_KEY`; Cloud injects `DB_*`, queue, and Nightwatch variables. Cloud caches config at deploy time: set any new variable with `./vendor/bin/cloud environment:variables` before pushing the code that needs it.
+- Variables set on the environment: `APP_KEY` and `GEMINI_API_KEY`; Cloud injects `DB_*`, queue, and Nightwatch variables. Cloud caches config at deploy time: set any new variable with the Cloud MCP (`set_environment_variables`) before pushing the code that needs it.
 - Monitoring: Laravel Nightwatch is active in production.
 - `.env.example` documents the production settings in a comment block; the Cloud dashboard is the source of truth.
 
-### Laravel Cloud CLI
+### Laravel Cloud MCP
 
-`./vendor/bin/cloud` (laravel/cloud-cli, dev dependency) reads `LARAVEL_CLOUD_TOKEN` from the environment. Useful read-only commands:
-
-```bash
-./vendor/bin/cloud application:list --json -n
-./vendor/bin/cloud environment:get env-a1229a44-445d-42c1-ab09-f53511f80cc5 --json -n
-./vendor/bin/cloud deployment:list env-a1229a44-445d-42c1-ab09-f53511f80cc5 --json -n
-./vendor/bin/cloud command:run env-a1229a44-445d-42c1-ab09-f53511f80cc5 --cmd='php artisan about' -n
-```
-
-Never pass `--show-sensitive`, and never print raw API responses: environment payloads contain secrets.
+Manage Laravel Cloud through the Cloud MCP server (`cloud` module), not a CLI: for example `list_applications`, `get_environment`, `list_deployments`, and `run_command` with the environment ID above. Never print raw API responses: environment payloads contain secrets.
 
 ## Commands
 
