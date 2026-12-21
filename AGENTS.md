@@ -5,10 +5,11 @@ Personal budget management app built with **Laravel 12 + React 19 + Inertia.js 2
 ## Architecture
 
 - Request flow: Laravel routes → controllers → `Inertia::render()` → React page components receive props. No client-side router; Inertia handles navigation with server-side routing.
-- Data model: User → Accounts (1:N) → Transactions (1:N). Categories and Subcategories are shared. Transactions belong to Categories and optionally to Imports.
+- Data model: Accounts (1:N) → Transactions. Subcategories are Categories with a `parent_id`. Transactions optionally belong to a Category and an Import.
+- Single-tenant: accounts, transactions, imports, categories, and merchant rules have no `user_id`, so every signed-in user sees all the data. Registration is disabled in `config/fortify.php`; do not enable it without adding ownership.
 - `app/Services/`: core business logic (`BudgetQueryService`, `CsvImportService`, `CategorizationService`, `DeduplicationService`, `MerchantMatchingService`, `RecurringDetectionService`).
 - `app/Parsers/`: bank-specific CSV parsers (Revolut, Banque Populaire) behind `CsvParserFactory`.
-- `app/Mcp/`: MCP server and tools.
+- `app/Mcp/`: MCP server and tools, served at `/mcp` behind `auth:sanctum` (`routes/ai.php`). A tool is exposed only once it is listed in `BudgetServer::$tools`.
 - `routes/web.php`: main web routes.
 - `resources/js/pages/`: Inertia pages. `resources/js/components/ui/`: shadcn/ui components (Radix + Tailwind). `resources/js/types/budget.ts`: shared budget domain types. `resources/js/lib/`: helpers such as `formatAmount` and `formatDate`.
 
@@ -17,7 +18,7 @@ Personal budget management app built with **Laravel 12 + React 19 + Inertia.js 2
 - Money: amounts are stored as **integer cents** (`amount_cents` in the database, `amountCents` in TypeScript). `formatAmount()` renders French-locale EUR, such as `1 500,00 €`.
 - TypeScript: strict mode; `@/` maps to `resources/js/`; type imports go in separate statements (`import type { Foo } from 'module'`); imports are ordered builtin → external → internal → parent → sibling → index, alphabetized. ESLint enforces both.
 - Frontend: Tailwind CSS 4 with shadcn/ui, animation with `motion/react`, icons from `lucide-react`.
-- PHP: Laravel Pint style, constructor injection for services, events and listeners for decoupled side effects (such as `TransactionCorrected`), queued jobs for async work (CSV imports, AI categorization).
+- PHP: Laravel Pint style, constructor injection for services, events and listeners for decoupled side effects (such as `CategoryCorrected`), queued jobs for AI categorization. CSV imports run synchronously in the request; `CategorizeTransactions` is a plain dispatcher that batches the queued `CategorizeTransactionChunk` jobs.
 - Tests: frontend with Vitest, Testing Library, and jsdom (setup in `resources/js/test/setup.ts`); backend with PHPUnit and Mockery, factories in `database/factories/`.
 
 ## Deployment
@@ -58,6 +59,8 @@ CI (`.github/workflows/`) runs on pushes and pull requests to `main`, `develop`,
 - `lint.yml` (workflow `linter`): `composer test:lint`, `bun run format:check`, then `php artisan wayfinder:generate --with-form` and `bun run lint:check`. Each step fails on any issue and fixes nothing; run `composer lint`, `bun run format`, and `bun run lint` locally to fix.
 
 ESLint needs the generated Wayfinder files (`resources/js/{actions,routes,wayfinder}`) to classify `@/actions` and `@/routes` imports, and ignores the files themselves. Generate them with `bun run build` or `php artisan wayfinder:generate --with-form` before linting.
+
+CI runs neither Vitest nor the TypeScript check: run `bun run test` and `bun run types` locally after frontend changes.
 
 Package manager: Bun only (`bun.lock`); do not use npm or yarn.
 
